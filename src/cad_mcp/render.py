@@ -15,12 +15,49 @@ from ezdxf.addons.drawing import Frontend, RenderContext  # noqa: E402
 from ezdxf.addons.drawing.config import BackgroundPolicy, ColorPolicy, Configuration  # noqa: E402
 from ezdxf.addons.drawing.matplotlib import MatplotlibBackend  # noqa: E402
 from ezdxf.addons.drawing.properties import LayoutProperties  # noqa: E402
+from ezdxf.fonts import font_manager as ezfm, fonts as ezfonts  # noqa: E402
 
 from .core import CadError, Ctx, op, vec  # noqa: E402
 from .ops_tables import PAPER  # noqa: E402
 
 T = "view"
 MAX_LABELS = 400
+
+
+def pick_font_face(family: str, weight: int, italic, faces):
+    """Best face of exactly this family (case-insensitive) by weight, then italic,
+    then normal width; None if the family is not installed.
+
+    ezdxf matches the family by prefix and filters on style "Regular", so MTEXT
+    `{\\fArial|b1|i1;...}` got Arial Black (wider, text ran out of the title block)
+    and lost italics. AutoCAD uses Arial Bold / Arial Bold Italic."""
+    key = str(family).strip().lower()
+    same = [f for f in faces if f.family.lower() == key]
+    if not same:
+        return None
+    return min(same, key=lambda f: (abs(f.weight - weight),
+                                    italic is not None and f.is_italic != bool(italic),
+                                    abs(f.width - 5)))
+
+
+_ezdxf_best_match_ex = ezfm.FontCache.find_best_match_ex
+
+
+def _best_match_ex(self, family="sans-serif", style="Regular", weight=400, width=5, italic=False):
+    # one place for both lookups: the face that draws the text and the face that
+    # measures word widths (else the spaces come out too wide or too narrow)
+    face = None
+    if not str(style).startswith("."):  # ".shx" etc.: stroke fonts, keep ezdxf's rules
+        try:
+            fam = ezfm.GENERIC_FONT_FAMILY.get(family, family)
+            face = pick_font_face(fam, weight, italic, [e.font_face for e in self._cache.values()])
+        except Exception:  # private ezdxf cache layout changed: keep ezdxf's own choice
+            face = None
+    return face if face is not None else _ezdxf_best_match_ex(self, family, style, weight, width, italic)
+
+
+ezfm.FontCache.find_best_match_ex = _best_match_ex
+ezfonts.font_manager._match_cache.clear()
 
 
 def _config(dark: bool) -> Configuration:
