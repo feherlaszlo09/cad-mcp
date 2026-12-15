@@ -207,6 +207,23 @@ def _unit_mm(doc) -> float:
 FORMATS = ("pdf", "svg", "png", "jpg", "jpeg", "tif", "tiff", "eps", "ps")
 
 
+def layout_sheet(d):
+    """(lower-left, (width, height)) of a paper space layout's sheet. AutoCAD plots the page
+    setup's paper, turned by its plot rotation; LIMITS are only a drawing aid and often stale,
+    so they are used for the size only when no paper is set, and for the origin only when
+    they match the paper."""
+    lmin, lmax = d.limmin, d.limmax
+    lw, lh = lmax.x - lmin.x, lmax.y - lmin.y
+    pw, ph = float(d.get("paper_width", 0) or 0), float(d.get("paper_height", 0) or 0)
+    if pw <= 0 or ph <= 0:
+        return (lmin, (lw, lh)) if lw > 0 and lh > 0 else (vec((0, 0)), (420.0, 297.0))
+    if int(d.get("plot_rotation", 0) or 0) in (1, 3):
+        pw, ph = ph, pw
+    if abs(lw - pw) <= 1 and abs(lh - ph) <= 1:
+        return lmin, (pw, ph)
+    return vec((0, 0)), (pw, ph)
+
+
 def _page(ctx: Ctx, space=None, paper: str = "A3", landscape: bool = True, scale: float | None = None,
           center=None, region=None, margins: float = 10, dark: bool = False, dpi: int = 300, layers=None,
           plot_style=None):
@@ -214,11 +231,7 @@ def _page(ctx: Ctx, space=None, paper: str = "A3", landscape: bool = True, scale
     layout = ctx.layout(space)
     is_paper = layout.name != "Model" and not str(space or "").lower().startswith("block:")
     if is_paper:
-        lmin, lmax = layout.dxf.limmin, layout.dxf.limmax
-        pw, ph = lmax.x - lmin.x, lmax.y - lmin.y
-        if pw <= 0 or ph <= 0:
-            pw, ph = layout.dxf.paper_width, layout.dxf.paper_height
-            lmin = vec((0, 0))
+        lmin, (pw, ph) = layout_sheet(layout.dxf)
     else:
         if paper.upper() not in PAPER:
             raise CadError(f"paper must be one of {list(PAPER)}")
