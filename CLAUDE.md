@@ -13,11 +13,14 @@ Start with `ATVETEL.md` (handover, priorities, open items) and `TELEPITES.md` (i
 - Coverage proof: `.venv/bin/python coverage/check_coverage.py`, run after a **full, unfiltered** test
   run. Only that run writes `coverage/ops_tested.json`. The check fails if any operation has no
   passing test, or if `coverage/commands.csv` names an operation that doesn't exist.
-- Single test: `PYTHONPATH=src .venv/bin/python -m pytest -q tests/test_road.py -k name`.
+- Single test: `PYTHONPATH=src .venv/bin/python -m pytest -q tests/test_road.py -k stationing`.
 - Smoke-start the server: `PYTHONPATH=src .venv/bin/python -c "import cad_mcp.server as s; s.build_server()"`.
 - Test drawings for real AutoCAD: `.venv/bin/python scripts/make_test_pack.py --dwg` (checklist: `TESZTLISTA.md`).
+  `--dwg` needs the ODA File Converter; without it every drawing fails, so leave the flag off to get DXF + PNG.
 - Examples: `.venv/bin/python examples/demo_road.py` (also `demo_floorplan.py`, `demo_junction.py`).
+  They overwrite the tracked DXF/PNG/PDF files in `examples/`; run `git restore examples` unless you mean to update them.
 - Package: `.venv/bin/python scripts/make_package.py --forbid "$USER"`.
+  If `$USER` is empty (e.g. in a container), the personal-data check is skipped: pass the name explicitly.
 - No linter or formatter is configured; don't add one unless asked.
 
 ## Architecture
@@ -40,7 +43,7 @@ Start with `ATVETEL.md` (handover, priorities, open items) and `TELEPITES.md` (i
 
 - Code, identifiers, comments and docstrings are in English; the domain terms used as module and
   profile names stay Hungarian (`ut`, `kozmu`, `kek` …).
-- Every module starts with `from __future__ import annotations`. Use the helpers in `core.py`
+- Every module except `__init__.py` and `__main__.py` starts with `from __future__ import annotations`. Use the helpers in `core.py`
   (`vec`, `vecs`, `finish`, `pick_props`) and don't re-implement them.
 - Errors the model should see: raise `CadError` (an MCP `ToolError`) with a clear message.
 - Lines are long (~120 chars); match the surrounding file's style.
@@ -55,5 +58,5 @@ Start with `ATVETEL.md` (handover, priorities, open items) and `TELEPITES.md` (i
 - ODA File Converter needs a desktop session: it fails inside a sandbox or over SSH; use DXF there.
 - User-facing docs (README, TELEPITES, TESZTLISTA, ATVETEL, `coverage/REPORT.md`) are in Hungarian.
 - When you bump the version, change both `pyproject.toml` and `src/cad_mcp/__init__.py`, and update the
-  counts (operations, tests) in README/ATVETEL if they changed.
+  version in ATVETEL and the counts (operations, tests) in README/ATVETEL if they changed.
 - Don't commit a `coverage/REPORT.md` whose only change is the date.
